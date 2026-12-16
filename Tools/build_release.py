@@ -29,8 +29,10 @@ def validate(tag: str | None) -> tuple[dict, list[Path]]:
     version = manifest["version"]
     if manifest["name"] != NAME:
         raise SystemExit(f"Package name must be {NAME}")
-    if not re.fullmatch(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)", version):
-        raise SystemExit("Use a stable SemVer version")
+    core = r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)"
+    prerelease = r"(?:-(?:alpha|beta|rc)\.(0|[1-9][0-9]*))?"
+    if not re.fullmatch(core + prerelease, version):
+        raise SystemExit("Use a SemVer version: X.Y.Z, or X.Y.Z-alpha.N / -beta.N / -rc.N for a prerelease")
     if tag is not None and tag != version:
         raise SystemExit(f"Tag {tag} differs from package version {version}")
     if manifest["url"] != f"https://github.com/{REPOSITORY}/releases/download/{version}/{NAME}-{version}.zip":
@@ -77,7 +79,7 @@ def validate(tag: str | None) -> tuple[dict, list[Path]]:
         if directory.is_dir():
             if not Path(str(directory) + ".meta").is_file():
                 raise SystemExit(f"Missing folder metadata: {directory}")
-    for behavior in ("UtsushiSource", "UtsushiDisplay"):
+    for behavior in ("UtsushiSource", "UtsushiDisplay", "UtsushiPrompter"):
         text = (PACKAGE / "Runtime" / (behavior + ".asset")).read_text(encoding="utf-8")
         match = re.search(r"serializedUdonProgramAsset:.*?guid: ([0-9a-f]{32})", text)
         if not match or match[1] not in seen:
@@ -92,7 +94,7 @@ def validate(tag: str | None) -> tuple[dict, list[Path]]:
     for flag in ("m_AtlasPopulationMode: 1", "m_ClearDynamicDataOnBuild: 1", "m_GlyphTable: []", "m_CharacterTable: []"):
         if flag not in font:
             raise SystemExit(f"Export the font from Unity before releasing: missing {flag}")
-    print(f"Package OK: {len(files)} files, unique GUIDs, both Udon programs bundled, empty dynamic font")
+    print(f"Package OK: {len(files)} files, unique GUIDs, all Udon programs bundled, empty dynamic font")
     return manifest, files
 
 
