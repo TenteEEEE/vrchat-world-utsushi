@@ -6,6 +6,7 @@ using VRC.SDK3.Components;
 using VRC.SDK3.Data;
 using VRC.SDK3.Persistence;
 using VRC.SDKBase;
+using VRC.Udon.Common;
 
 namespace Utsushi
 {
@@ -14,7 +15,7 @@ namespace Utsushi
     // The behaviour sits on the Handle (the VRCPickup). Everything visible is a sibling that follows the handle or the
     // head in PostLateUpdate, because VRChat's hover highlight hides UI canvases under a pickup.
     //   GripFace  the handle's face: a bar under the card when hand-held, a presenter remote in HUD mode
-    //             (invisible meshes under the handle give VRChat's hover highlight the same outline)
+    //             (an invisible box under the handle gives VRChat's hover highlight the grip's outline)
     //   Display   Face (script, read-only canvas), Controls (button row), Panel (reader settings, beside the face)
     //   Station   the start panel in the world
     // A whole scene is shown at once and split into pages only when it does not fit.
@@ -38,6 +39,9 @@ namespace Utsushi
 
         private const float TextWidth = FaceWidth - Padding * 2f, BodyHeight = BodyTop - BodyBottom;
         private const float LongPress = 0.5f, HoldFeedback = 0.15f, NoticeSeconds = 3f, HudScale = 0.8f;
+        // HUD: the remote returns beside the reader when left this far (teleports, respawns, walking off);
+        // the right stick held down this long hides or shows the card.
+        private const float RemoteReturn = 1.2f, StickDown = -0.7f, StickHold = 0.5f, RevealSpeed = 6f;
         private const string SpokenKind = "セリフ", CautionKind = "注意", HexDigits = "0123456789ABCDEF";
 
         // Palette roles (see Palette()).
@@ -140,6 +144,9 @@ namespace Utsushi
         private float noticeUntil, pollAt, nextPress;
         private float useDownAt = -1f;
         private bool longFired;
+        // HUD hide: reveal is how open the card is (1 shown, 0 hidden); it follows the stick while held.
+        private float stickY, stickDownAt = -1f, reveal = 1f;
+        private bool hudHidden, stickFired, leftHanded;
         private Color[] palette;
 
         // =====================================================================================================
@@ -182,6 +189,7 @@ namespace Utsushi
             if (now >= pollAt) Poll();
             if (!running) return;
             if (useDownAt >= 0f && !longFired) UpdateHold(now - useDownAt);
+            if (hud) { UpdateReveal(now); KeepRemoteNear(); }
             if (Input.GetKeyDown(KeyCode.PageDown)) Next();
             if (Input.GetKeyDown(KeyCode.PageUp)) Previous();
             if (Input.GetKeyDown(KeyCode.Home)) ToggleIndex();
@@ -297,7 +305,7 @@ namespace Utsushi
         public void Begin()
         {
             if (!SourceReady() || source.GetAccessStatus() != 0) return;
-            if (running) { Summon(); return; }
+            if (running) { if (hudHidden) SetHudHidden(false); Summon(); return; }
             error = "";
             if (!source.HasData()) { source.RequestRefresh(); Poll(); return; }
             DataList list = Candidates();
@@ -305,6 +313,8 @@ namespace Utsushi
             selected = Mathf.Clamp(selected, 0, list.Count - 1);
             if (!Open(list[selected].String)) { Poll(); return; }
             running = true;
+            hudHidden = false;
+            reveal = 1f;
             SetVisible(true);
             Summon();
             Poll();
@@ -365,9 +375,29 @@ namespace Utsushi
             forward.y = 0f;
             if (forward.sqrMagnitude < 0.01f) forward = Vector3.forward;
             forward.Normalize();
-            Vector3 face = head.position + forward * (hud ? 0.32f : 0.42f) + Vector3.down * (hud ? 0.42f : 0.16f);
+            if (hud)
+            {
+                // Beside the hand that last held it (right at first), at hand height, facing the reader.
+                Vector3 side = Vector3.Cross(Vector3.up, forward) * (leftHanded ? -0.2f : 0.2f);
+                Vector3 spot = head.position + forward * 0.3f + side + Vector3.down * 0.45f;
+                transform.SetPositionAndRotation(spot, Quaternion.LookRotation(spot - head.position, Vector3.up));
+                return;
+            }
+            Vector3 face = head.position + forward * 0.42f + Vector3.down * 0.16f;
             Quaternion rotation = Quaternion.LookRotation(face - head.position, Vector3.up);
-            transform.SetPositionAndRotation(hud ? face : face - rotation * new Vector3(0f, GripToFace * CardScale(), 0f), rotation);
+            transform.SetPositionAndRotation(face - rotation * new Vector3(0f, GripToFace * CardScale(), 0f), rotation);
+        }
+
+        // HUD: a remote left behind comes back beside the reader at once, so it is in reach after a teleport.
+        private void KeepRemoteNear()
+        {
+            if (!running || pickup.IsHeld) return;
+            VRCPlayerApi player = Networking.LocalPlayer;
+            if (!Utilities.IsValid(player)) return;
+            Vector3 offset = transform.position - player.GetPosition();
+            float height = offset.y;
+            offset.y = 0f;
+            if (offset.magnitude > RemoteReturn || height < -0.5f || height > 2.5f) Summon();
         }
 
         public override void PostLateUpdate()
@@ -379,6 +409,9 @@ namespace Utsushi
                 display.SetPositionAndRotation(transform.position + transform.rotation * new Vector3(0f, GripToFace * CardScale(), 0f), transform.rotation);
                 return;
             }
+            // Hiding folds the card shut from top and bottom towards its middle line, and opening unfolds it.
+            float open = reveal * reveal * (3f - 2f * reveal);
+            display.localScale = new Vector3(1f, Mathf.Max(open, 0.002f), 1f) * Scale();
             VRCPlayerApi player = Networking.LocalPlayer;
             if (!Utilities.IsValid(player)) return;
             VRCPlayerApi.TrackingData head = player.GetTrackingData(VRCPlayerApi.TrackingDataType.Head);
@@ -386,6 +419,43 @@ namespace Utsushi
             Vector3 target = head.position + head.rotation * new Vector3(hudSides[sideStep], hudHeights[heightStep], hudDistances[distanceStep]) * 0.01f;
             display.SetPositionAndRotation(target, Quaternion.LookRotation(target - head.position, head.rotation * Vector3.up));
         }
+
+        // =====================================================================================================
+        // HUD hide (right stick down)
+        // =====================================================================================================
+
+        public override void InputLookVertical(float value, UdonInputEventArgs args) { stickY = value; }
+
+        // VR only (on desktop the look axis is the mouse). Holding the stick down closes the card (or opens it if
+        // hidden) in step with the hold; at StickHold it stays that way. Let go early and it springs back.
+        private void UpdateReveal(float now)
+        {
+            VRCPlayerApi player = Networking.LocalPlayer;
+            bool down = running && Utilities.IsValid(player) && player.IsUserInVR() && stickY < StickDown;
+            if (!down)
+            {
+                stickDownAt = -1f;
+                reveal = Mathf.MoveTowards(reveal, hudHidden ? 0f : 1f, Time.deltaTime * RevealSpeed);
+                return;
+            }
+            if (stickDownAt < 0f) { stickDownAt = now; stickFired = false; }
+            if (stickFired) return;
+            float progress = Mathf.Clamp01((now - stickDownAt) / StickHold);
+            reveal = hudHidden ? progress : 1f - progress;
+            if (progress < 1f) return;
+            stickFired = true;
+            SetHudHidden(!hudHidden);
+        }
+
+        private void SetHudHidden(bool hidden)
+        {
+            hudHidden = hidden;
+            reveal = hidden ? 0f : 1f;
+            if (hidden && settingsMode) SetSettingsMode(false);
+            Render();
+        }
+
+        public bool IsHudHidden() { return hudHidden; }
 
         // =====================================================================================================
         // Loading
@@ -546,6 +616,8 @@ namespace Utsushi
         }
 
         public override void OnDrop() { useDownAt = -1f; Render(); }
+
+        public override void OnPickup() { leftHanded = pickup.currentHand == VRC_Pickup.PickupHand.Left; }
 
         // Holding the trigger: a bar fills along the footer divider; at LongPress it goes back.
         private void UpdateHold(float held)
@@ -744,7 +816,7 @@ namespace Utsushi
                 dots = "<size=60%>" + dots + "</size>　 ";
             }
             position.text = dots + (s + 1) + " / " + sceneCount;
-            remotePosition.text = (s + 1) + " / " + sceneCount;
+            remotePosition.text = hudHidden ? "非表示中" : (s + 1) + " / " + sceneCount;
 
             float y = BodyTop;
             for (int k = 0; k < LineSlots; k++)
@@ -965,6 +1037,8 @@ namespace Utsushi
         {
             if (value == hud) return;
             hud = value;
+            hudHidden = false;
+            reveal = 1f;
             Save(KeyHud, value ? 1 : 0);
             SettingsChanged();
             if (running) Summon();

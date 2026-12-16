@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.0-beta.3] - 2026-12-17
+
+### Added
+
+- Prompter HUD: a remote left behind (teleport, respawn, walking off more than 1.2 m) comes straight back in front of the reader, on the side of the hand that last held it.
+- Prompter HUD: in VR, holding the right stick down for 0.5 s hides the card, and again shows it. The card folds shut (or open) while the stick is held and springs back if it is let go early; the remote shows 非表示中 while the card is hidden.
+
 ## [0.7.0-beta.2] - 2026-12-16
 
 ### Fixed
