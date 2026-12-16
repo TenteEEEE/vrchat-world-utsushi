@@ -115,3 +115,35 @@ The design and the JSON format are specified in `docs/SPEC.md`.
 ## License
 
 MIT. Bundled font Noto Sans JP is under the SIL Open Font License 1.1 (`Fonts/OFL-1.1.txt`).
+
+## Personal prompter
+
+A hand-held script card that only you can see.
+
+**Sheet.** Publish each script as a range with Scene / Type / Text columns (Japanese headers 場面 / 種別 / 本文 also work). A first row with a Text (本文) header is read as headers even if the range's header box is not ticked. Without a recognized Text header, one column means text, two mean scene and text, and three or more mean scene, type and text. Blank scenes inherit the previous one; rows with empty text are skipped. An empty type or セリフ is a line to read aloud; any other type is shown as an action note with a small tag, and 注意 is highlighted.
+
+Optional Time and Memo columns (headers 時刻 / メモ or Time / Memo / Note) are used when present. The first time in a scene is its planned time, shown next to the scene name and in the index; if you are still on a scene after the next one was due, the bottom bar shows how late you are (for example +3分) before the clock. Memos appear in small type under their line.
+
+**Unity.** Choose **Tools → TenteEEEE → Utsushi → プロンプターをシーンに置く** and set the Source and script ranges on the Handle's inspector (pick from the published list; an empty list offers every published range). Name a single range to lock the prompter to that script, so nobody has to pick it in the world; シーンのボードから追加 adds the range of a board already in the scene. Turn on 初めての人の表示を HUD にする to start players with no saved settings in HUD mode. **プロンプターを作り直す** rebuilds every prompter in the scene and keeps its settings.
+
+**In the world.** Pick a script with ◀ ▶ on the start panel and press 台本を開く; the card appears in front of you. It shows a whole scene at once and splits it into pages only when it does not fit (page count top right, ▼ 続きがあります at the bottom). The bottom bar shows the next scene and the time; a thin line under the header shows progress through the script. 目次 lists the scenes: pick one with the trigger or ▲ ▼ and press 開く (or 閉じる on the scene you are reading, which keeps your page). Holding the trigger shows progress toward going back in the bottom bar. If you leave the grip behind and move more than 4 m away (warp, respawn), it comes back to you.
+
+Two display modes, switched at any time with 手持ち / HUD next to 表示 on the start panel or in the card's settings (gear). When you are done, press 閉じる on the start panel; your place is kept, so opening the script again continues where you left off.
+
+- **Hand-held.** Hold the card by the grip under it. Released, it floats where it is. Pointing at the text does not change it.
+- **HUD.** Fixed in your view and moves with your head; its height, side and distance are adjustable in the settings. The grip becomes a presenter-style remote that fits in one hand: trigger for next, hold to go back.
+
+The gear button at the end of the card's buttons opens a settings panel beside the card: text size and line spacing on the 文字 tab; card size (70–150 %), transparency (0–50 %, text stays solid) and theme (ダーク or ライト, the same colours as boards) on the カード tab; display mode and the HUD's position on the 表示 tab. 台本を閉じる at the bottom of the panel closes the script without going back to the start panel. Changes apply to the text you are reading, and you can keep paging with the panel open to check other pages. Settings are saved per player in the world and come back on your next visit, together with the last script you opened.
+
+| Action | VR | Desktop |
+|---|---|---|
+| Hold / let go | Grab the grip (it stays in hand); grab again to let go | Click the grip |
+| Next (page or scene) | Trigger while holding, or 次へ ▶ | Click while holding, or PageDown |
+| Back | Hold the trigger 0.5 s, or ◀ 戻る | PageUp |
+| Scene index | 目次, pick, then 開く / 閉じる | Home |
+| Bring it back | 手元に呼ぶ on the start panel | same |
+| Hand-held ⇄ HUD | 手持ち or HUD on the start panel | same |
+| Close | 閉じる on the start panel, or 台本を閉じる in the settings panel | same |
+| Reading settings | The gear on the card, then the panel beside it (完了 closes it) | same |
+
+Edits to the sheet are applied while you read, staying in place, with a short notice in the bottom bar. The card and its contents are local to you; the published URL itself is not protected by in-world permissions, so do not put secrets in it.

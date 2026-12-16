@@ -386,6 +386,17 @@ namespace Utsushi
             return value.DataDictionary;
         }
 
+        // Published range names in sheet order (a copy; empty without permission or data).
+        public DataList GetRangeNames()
+        {
+            DataList result = new DataList();
+            if (!HasPermission() || ranges == null) return result;
+            DataList keys = rangeOrder != null && rangeOrder.Count > 0 ? rangeOrder : ranges.GetKeys();
+            for (int i = 0; i < keys.Count; i++)
+                if (keys[i].TokenType == TokenType.String && ranges.ContainsKey(keys[i])) result.Add(keys[i]);
+            return result;
+        }
+
         public string GetFirstRangeName()
         {
             if (!HasPermission()) return "";

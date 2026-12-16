@@ -12,7 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c333ccfdd0cbdbc4ca30cef2dd6e6b9b, type: 3}
   m_Name: UtsushiDisplay
   m_EditorClassIdentifier: 
-  serializedUdonProgramAsset: {fileID: 11400000, guid: 02d2bb3f834602745a856297384fe91c, type: 2}
+  serializedUdonProgramAsset: {fileID: 11400000, guid: 02d2bb3f834602745a856297384fe91c,
+    type: 2}
   udonAssembly: 
   assemblyError: 
   sourceCsScript: {fileID: 11500000, guid: da2cd8c27170c60448b2731a1ef00956, type: 3}

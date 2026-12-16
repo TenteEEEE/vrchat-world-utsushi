@@ -29,6 +29,7 @@ namespace UtsushiEditor
         }
         private static string SourcePath => RootDir + "Runtime/UtsushiSource";
         private static string DisplayPath => RootDir + "Runtime/UtsushiDisplay";
+        private static string PrompterPath => RootDir + "Runtime/UtsushiPrompter";
         private static string FontPath => RootDir + "Fonts/Utsushi JP Dynamic.asset";
         internal static string SourcePrefab => RootDir + "Prefabs/Utsushi Source.prefab";
         internal static string DisplayPrefab => RootDir + "Prefabs/Utsushi Display.prefab";
@@ -113,6 +114,8 @@ namespace UtsushiEditor
             display.arrowTemplate.type = Image.Type.Simple;
             display.arrowTemplate.gameObject.SetActive(false);
             display.statusDot = CreateImage(canvas.transform, "StatusDot", lightTheme ? new Color32(0xD9, 0x30, 0x25, 0xFF) : new Color32(0xF2, 0x8B, 0x82, 0xFF));
+            Sprite round = EnsureRoundSprite();
+            Round(display.statusDot, round, 10f);
             SetEdges(display.statusDot.rectTransform, Vector2.zero, Vector2.zero, new Vector2(40, 28), new Vector2(60, 48));
             display.statusText = CreateText(canvas.transform, "Status", 28f, font, TextAlignmentOptions.MidlineLeft);
             display.statusText.color = display.titleText.color;
@@ -120,6 +123,7 @@ namespace UtsushiEditor
             Button button = CreateButton(canvas.transform, font, lightTheme);
             display.refreshButton = button;
             display.refreshLabel = button.GetComponentInChildren<TMP_Text>();
+            Round(button.image, round, 14f);   // same shape language as the prompter's buttons
             ApplyTheme(display, lightTheme);
             SetEdges(button.GetComponent<RectTransform>(), new Vector2(1, 0), new Vector2(1, 0), new Vector2(-220, 15), new Vector2(-40, 65));
             UnityEventTools.AddStringPersistentListener(button.onClick, UdonSharpEditorUtility.GetBackingUdonBehaviour(display).SendCustomEvent, "OnRefreshPressed");
@@ -134,7 +138,7 @@ namespace UtsushiEditor
         {
             if (!CheckProgramsCompiled()) throw new System.InvalidOperationException("Utsushi programs are not compiled.");
             // Include only our generated programs; IncludeDependencies would also bundle the SDK.
-            string[] paths = { RootDir.TrimEnd('/'), CompiledProgramPath(SourcePath), CompiledProgramPath(DisplayPath) };
+            string[] paths = { RootDir.TrimEnd('/'), CompiledProgramPath(SourcePath), CompiledProgramPath(DisplayPath), CompiledProgramPath(PrompterPath) };
             TMP_FontAsset font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(FontPath);
             if (font == null) throw new System.InvalidOperationException("Missing Utsushi font: " + FontPath);
             font.ClearFontAssetData(true);
@@ -155,18 +159,24 @@ namespace UtsushiEditor
         // Boards are placed above the world origin, centered at eye level for a 1.3 m avatar, with a fixed rotation (readable from -Z). Later boards shift along +X.
         private const float BoardHeight = 1.3f;
 
-        [MenuItem("Tools/TenteEEEE/Utsushi/掲示板をシーンに置く")]
-        public static void InstallSampleMenu()
+        private static bool EnsureTextResources()
         {
             if (Shader.Find("TextMeshPro/Mobile/Distance Field") == null)
             {
                 if (EditorUtility.DisplayDialog("Utsushi", "TextMesh Pro Essential Resources がありません。インポートしますか？", "インポートする", "キャンセル"))
                 {
                     TMPro.TMP_PackageResourceImporter.ImportResources(true, false, false);
-                    EditorUtility.DisplayDialog("Utsushi", "インポートが終わったら、もう一度「掲示板をシーンに置く」を実行してください。", "OK");
+                    EditorUtility.DisplayDialog("Utsushi", "インポートが終わったら、もう一度配置メニューを実行してください。", "OK");
                 }
-                return;
+                return false;
             }
+            return true;
+        }
+
+        [MenuItem("Tools/TenteEEEE/Utsushi/掲示板をシーンに置く")]
+        public static void InstallSampleMenu()
+        {
+            if (!EnsureTextResources()) return;
             if (AssetDatabase.LoadAssetAtPath<GameObject>(SourcePrefab) == null || AssetDatabase.LoadAssetAtPath<GameObject>(DisplayPrefab) == null)
             {
                 EditorUtility.DisplayDialog("Utsushi", "必要な prefab が見つかりません。パッケージを再インポートしてください。", "OK");
@@ -223,7 +233,7 @@ namespace UtsushiEditor
 
         private static bool AllProgramsCompiled()
         {
-            foreach (System.Type type in new[] { typeof(UtsushiSource), typeof(UtsushiDisplay) })
+            foreach (System.Type type in new[] { typeof(UtsushiSource), typeof(UtsushiDisplay), typeof(UtsushiPrompter) })
             {
                 UdonSharpProgramAsset asset = UdonSharpProgramAsset.GetProgramAssetForClass(type);
                 if (asset == null || asset.GetRealProgram() == null) return false;
@@ -266,7 +276,7 @@ namespace UtsushiEditor
         }
         private static void EnsureProgramAssets()
         {
-            bool created = EnsureProgramAsset(SourcePath) | EnsureProgramAsset(DisplayPath);
+            bool created = EnsureProgramAsset(SourcePath) | EnsureProgramAsset(DisplayPath) | EnsureProgramAsset(PrompterPath);
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
             UdonSharpCompilerV1.CompileSync(new UdonSharpCompileOptions { IsEditorBuild = true });
