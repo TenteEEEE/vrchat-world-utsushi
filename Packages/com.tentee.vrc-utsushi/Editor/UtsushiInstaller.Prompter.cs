@@ -157,62 +157,20 @@ namespace UtsushiEditor
             p.pickup = pickup;
 
             // VRChat outlines a pickup's renderers when a hand comes near; a pickup without one gets a grey box drawn
-            // over its collider, which covered the grip. These meshes have the shape of the bar and the remote and a
-            // material that draws nothing, so only the outline shows, whatever the theme or transparency.
-            var material = EnsureOutlineMaterial();
-            p.barOutline = Outline(handle.transform, "BarOutline", material,
-                EnsureOutlineMesh("Utsushi Bar Outline.asset", P.FaceWidth - 4f, P.GripHeight - 4f, P.GripHeight / 2f - 2f));
-            p.remoteOutline = Outline(handle.transform, "RemoteOutline", material,
-                EnsureOutlineMesh("Utsushi Remote Outline.asset", P.RemoteWidth - 4f, P.RemoteHeight - 4f, P.RemoteWidth / 2f - 2f));
-            p.remoteOutline.enabled = false;
-        }
-
-        private static MeshRenderer Outline(Transform handle, string name, Material material, Mesh mesh)
-        {
-            var obj = new GameObject(name);
-            obj.transform.SetParent(handle, false);
-            obj.AddComponent<MeshFilter>().sharedMesh = mesh;
-            var renderer = obj.AddComponent<MeshRenderer>();
-            renderer.sharedMaterial = material;
+            // over its collider, which covered the grip. A thin box (Unity's cube, sized to the grip at runtime) with a
+            // material that draws nothing gives the highlight a solid shape to trace, whatever the theme or transparency.
+            // A flat mesh is not enough: VRChat's highlight broke it into streaks.
+            var outline = new GameObject("Outline");
+            outline.transform.SetParent(handle.transform, false);
+            outline.transform.localScale = new Vector3(grab.size.x, grab.size.y, P.OutlineDepth);
+            outline.AddComponent<MeshFilter>().sharedMesh = Resources.GetBuiltinResource<Mesh>("Cube.fbx");
+            var renderer = outline.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial = EnsureOutlineMaterial();
             renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             renderer.receiveShadows = false;
             renderer.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off;
             renderer.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
-            return renderer;
-        }
-
-        // A flat rounded rectangle in metres (sizes in canvas pixels), facing the reader (clockwise seen from -z).
-        private static Mesh EnsureOutlineMesh(string file, float width, float height, float radius)
-        {
-            string path = RootDir + "Generated/" + file;
-            const int segments = 8;
-            float r = radius * P.Pixel, cx = width / 2f * P.Pixel - r, cy = height / 2f * P.Pixel - r;
-            var vertices = new List<Vector3> { Vector3.zero };
-            for (int corner = 0; corner < 4; corner++)
-            {
-                // Bottom-right, top-right, top-left, bottom-left: counter-clockwise seen from -z.
-                float sx = corner == 0 || corner == 1 ? cx : -cx, sy = corner == 1 || corner == 2 ? cy : -cy;
-                for (int i = 0; i <= segments; i++)
-                {
-                    float a = Mathf.PI / 2f * (corner - 1 + (float)i / segments);
-                    vertices.Add(new Vector3(sx + Mathf.Cos(a) * r, sy + Mathf.Sin(a) * r, 0f));
-                }
-            }
-            var triangles = new List<int>();
-            int ring = vertices.Count - 1;
-            for (int i = 0; i < ring; i++) triangles.AddRange(new[] { 0, 1 + (i + 1) % ring, 1 + i });
-
-            var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(path);
-            bool created = mesh == null;
-            if (created) mesh = new Mesh { name = System.IO.Path.GetFileNameWithoutExtension(file) };
-            mesh.Clear();
-            mesh.SetVertices(vertices);
-            mesh.SetTriangles(triangles, 0);
-            mesh.RecalculateNormals();
-            mesh.RecalculateBounds();
-            if (created) AssetDatabase.CreateAsset(mesh, path);
-            else EditorUtility.SetDirty(mesh);
-            return mesh;
+            p.outline = renderer;
         }
 
         private static Material EnsureOutlineMaterial()

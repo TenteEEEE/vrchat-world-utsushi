@@ -26,6 +26,7 @@ namespace Utsushi
         public const float Pixel = 0.0003f;
         public const float FaceWidth = 1000f, FaceHeight = 720f, Padding = 40f, Gap = 12f;
         public const float ButtonHeight = 96f, GripHeight = 96f, RemoteWidth = 160f, RemoteHeight = 440f;
+        public const float OutlineDepth = 0.004f;
         public const float HeaderY = 312f, TrackY = 268f, BodyTop = 244f, BodyBottom = -268f, DividerY = -288f, FooterY = -324f;
         public const float PanelWidth = 440f, PanelHeight = FaceHeight + Gap * 2f + ButtonHeight + GripHeight, PanelGap = 16f;
         public const float StationWidth = 900f, StationHeight = 560f, StationCloseWidth = 240f;
@@ -65,7 +66,7 @@ namespace Utsushi
         [HideInInspector] public BoxCollider grab;
         [HideInInspector] public Transform display, gripFace;
         [HideInInspector] public GameObject bar, remote;
-        [HideInInspector] public MeshRenderer barOutline, remoteOutline;
+        [HideInInspector] public MeshRenderer outline;
         [HideInInspector] public TMP_Text remotePosition;
 
         // Face
@@ -344,9 +345,10 @@ namespace Utsushi
             bool visible = display.gameObject.activeSelf;
             bar.SetActive(!hud);
             remote.SetActive(hud);
-            barOutline.enabled = visible && !hud;
-            remoteOutline.enabled = visible && hud;
             grab.size = hud ? new Vector3(RemoteWidth * Pixel, RemoteHeight * Pixel, 0.03f) : new Vector3(FaceWidth * Pixel, GripHeight * Pixel, 0.02f);
+            // The hover highlight traces this box; thin so that seen at an angle it stays close to the face.
+            outline.enabled = visible;
+            outline.transform.localScale = new Vector3(grab.size.x, grab.size.y, OutlineDepth);
             float scale = hud ? 1f : CardScale();
             transform.localScale = Vector3.one * scale;
             gripFace.localScale = Vector3.one * (Pixel * scale);

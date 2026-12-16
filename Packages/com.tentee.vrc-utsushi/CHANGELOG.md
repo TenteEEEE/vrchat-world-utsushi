@@ -1,10 +1,16 @@
 # Changelog
 
+## [0.7.0-beta.2] - 2026-12-16
+
+### Fixed
+
+- Prompter: the hover highlight on the grip no longer breaks into blue streaks. The grip's invisible outline is now a thin box of the grip's size instead of a flat plate.
+
 ## [0.7.0-beta.1] - 2026-12-16
 
 ### Changed
 
-- Prompter rebuilt as a hand-held script card: hold it by the grip (VRCPickup), trigger for next, hold 0.5 s to go back, and it floats where you let go. 戻る / 次へ buttons under the card. The display and the grip label are separate objects that follow the grip, so hovering no longer hides any text; the grip carries invisible meshes of its shape so the hover outline traces the grip (or remote) instead of a grey box covering it.
+- Prompter rebuilt as a hand-held script card: hold it by the grip (VRCPickup), trigger for next, hold 0.5 s to go back, and it floats where you let go. 戻る / 次へ buttons under the card. The display and the grip label are separate objects that follow the grip, so hovering no longer hides any text; the grip carries an invisible thin box of its size so the hover outline traces the grip (or remote) instead of a grey box covering it.
 - The card shows a whole scene at once and splits it into pages only when it does not fit; next moves to the next page, then the next scene. Smaller text.
 - Scripts use Scene / Type / Text columns (by header name, or by position). A first row naming the Text column is a header even when the range's header box is not ticked. Blank scenes inherit the previous one; non-line types are tagged and coloured.
 - Sheet edits apply while reading and keep the current line.
