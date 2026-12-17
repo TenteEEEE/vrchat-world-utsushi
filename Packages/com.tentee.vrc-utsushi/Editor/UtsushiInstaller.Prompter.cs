@@ -125,6 +125,7 @@ namespace UtsushiEditor
 
             kit.Current = kit.Card;
             BuildGripFace(kit, root, handle.transform);
+            BuildHoldRing(kit, root);
             BuildFace(kit, display.transform);
             BuildControls(kit, display.transform);
             BuildPanel(kit, display.transform);
@@ -136,6 +137,28 @@ namespace UtsushiEditor
             ApplyMaterials(root.gameObject, font, EnsureUiMaterial(), EnsureTmpMaterial(font));
             p.RefreshAppearance();
             return p;
+        }
+
+        private static void BuildHoldRing(Kit kit, Transform root)
+        {
+            var canvas = DisplayCanvas(root, "HoldRing", new Vector2(160, 160));
+            var sprite = EnsureRingSprite();
+            // A disc in the card colour keeps the label readable over the script behind it.
+            Rounded(kit, canvas, "Disc", 0, 0, 160, 160, 80, Fill.Base);
+            var track = Rounded(kit, canvas, "Track", 0, 0, 160, 160, 0, Fill.None);
+            track.sprite = sprite;
+            var fill = Rounded(kit, canvas, "Fill", 0, 0, 160, 160, 0, Fill.Accent);
+            fill.sprite = sprite;
+            fill.type = Image.Type.Filled;
+            fill.fillMethod = Image.FillMethod.Radial360;
+            fill.fillOrigin = (int)Image.Origin360.Top;
+            fill.fillClockwise = true;
+            fill.fillAmount = 0f;
+            kit.Prompter.holdRing = canvas.gameObject;
+            kit.Prompter.holdRingTrack = track;
+            kit.Prompter.holdRingFill = fill;
+            kit.Prompter.holdRingLabel = Text(kit, canvas, "Label", 30, 0, 0, 110, 50, TextAlignmentOptions.Center, Ink.Ink, "隠す", bold: true);
+            canvas.gameObject.SetActive(false);
         }
 
         private static void BuildHandle(UtsushiPrompter p, GameObject handle)

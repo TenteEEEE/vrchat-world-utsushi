@@ -41,7 +41,8 @@ namespace Utsushi
         private const float LongPress = 0.5f, HoldFeedback = 0.15f, NoticeSeconds = 3f, HudScale = 0.8f;
         // HUD: the remote returns beside the reader when left this far (teleports, respawns, walking off);
         // the right stick held down this long hides or shows the card.
-        private const float RemoteReturn = 1.2f, StickDown = -0.7f, StickHold = 0.5f, RevealSpeed = 6f;
+        private const float RemoteReturn = 1.2f, StickDown = -0.7f, StickUp = 0.7f, StickHold = 0.5f, RevealSpeed = 6f;
+        private const float RemoteFollowSeconds = 3f;
         private const string SpokenKind = "セリフ", CautionKind = "注意", HexDigits = "0123456789ABCDEF";
 
         // Palette roles (see Palette()).
@@ -79,6 +80,9 @@ namespace Utsushi
         [HideInInspector] public RectTransform[] lineRects;
         [HideInInspector] public RectTransform progressFill, holdFill, highlight;
         [HideInInspector] public Image highlightImage;
+        [HideInInspector] public GameObject holdRing;
+        [HideInInspector] public Image holdRingTrack, holdRingFill;
+        [HideInInspector] public TMP_Text holdRingLabel;
 
         // Controls
         [HideInInspector] public TMP_Text backLabel, indexLabel, nextLabel;
@@ -148,7 +152,9 @@ namespace Utsushi
         private bool longFired;
         // HUD hide: reveal is how open the card is (1 shown, 0 hidden); it follows the stick while held.
         private float stickY, stickDownAt = -1f, reveal = 1f;
-        private bool hudHidden, stickFired, leftHanded;
+        private bool hudHidden, stickFired, leftHanded, stickUp;
+        private float remoteFollowUntil;
+        private float ringUntil;
         private Color[] palette;
 
         // =====================================================================================================
@@ -189,6 +195,17 @@ namespace Utsushi
         {
             float now = Time.realtimeSinceStartup;
             if (now >= pollAt) Poll();
+            bool up = stickY > StickUp;
+            if (up && !stickUp && running && hud && !pickup.IsHeld)
+            {
+                VRCPlayerApi player = Networking.LocalPlayer;
+                if (Utilities.IsValid(player) && player.IsUserInVR())
+                {
+                    leftHanded = false;
+                    remoteFollowUntil = now + RemoteFollowSeconds;
+                }
+            }
+            stickUp = up;
             if (!running) return;
             if (useDownAt >= 0f && !longFired) UpdateHold(now - useDownAt);
             if (hud) { UpdateReveal(now); KeepRemoteNear(); }
@@ -354,13 +371,14 @@ namespace Utsushi
             pickup.pickupable = visible;
             gripFace.gameObject.SetActive(visible);
             display.gameObject.SetActive(visible);
+            if (!visible) { remoteFollowUntil = 0f; holdRing.SetActive(false); stickDownAt = -1f; stickFired = false; ringUntil = 0f; }
             ApplyGrip();
         }
 
         // The bar under the card when hand-held; a presenter remote, not scaled with the card, in HUD mode.
         private void ApplyGrip()
         {
-            bool visible = display.gameObject.activeSelf;
+            bool visible = gripFace.gameObject.activeSelf;
             bar.SetActive(!hud);
             remote.SetActive(hud);
             grab.size = hud ? new Vector3(RemoteWidth * Pixel, RemoteHeight * Pixel, 0.03f) : new Vector3(FaceWidth * Pixel, GripHeight * Pixel, 0.02f);
@@ -408,24 +426,47 @@ namespace Utsushi
             if (offset.magnitude > RemoteReturn || height < -1.5f || height > 0.8f) Summon();
         }
 
+        // Centre the grab box on the hand, facing the reader like Summon.
+        private void PlaceRemoteAtHand(Vector3 hand, Vector3 head)
+        {
+            Vector3 direction = hand - head;
+            if (direction.sqrMagnitude < 0.0001f) direction = Vector3.forward;
+            transform.rotation = Quaternion.LookRotation(direction, Vector3.up);
+            transform.position = hand - transform.TransformVector(grab.center);
+        }
+
         public override void PostLateUpdate()
         {
             if (!running) return;
+            if (remoteFollowUntil > 0f)
+            {
+                VRCPlayerApi follower = Networking.LocalPlayer;
+                if (!hud || pickup.IsHeld || Time.realtimeSinceStartup >= remoteFollowUntil || !Utilities.IsValid(follower))
+                    remoteFollowUntil = 0f;
+                else
+                    PlaceRemoteAtHand(follower.GetTrackingData(VRCPlayerApi.TrackingDataType.RightHand).position,
+                        follower.GetTrackingData(VRCPlayerApi.TrackingDataType.Head).position);
+            }
             gripFace.SetPositionAndRotation(transform.position, transform.rotation);
+            float open = reveal * reveal * (3f - 2f * reveal);
+            bool show = !hud || open > 0.01f;
+            if (display.gameObject.activeSelf != show) display.gameObject.SetActive(show);
             if (!hud)
             {
                 display.SetPositionAndRotation(transform.position + transform.rotation * new Vector3(0f, GripToFace * CardScale(), 0f), transform.rotation);
                 return;
             }
             // Hiding folds the card shut from top and bottom towards its middle line, and opening unfolds it.
-            float open = reveal * reveal * (3f - 2f * reveal);
             display.localScale = new Vector3(1f, Mathf.Max(open, 0.002f), 1f) * Scale();
             VRCPlayerApi player = Networking.LocalPlayer;
             if (!Utilities.IsValid(player)) return;
             VRCPlayerApi.TrackingData head = player.GetTrackingData(VRCPlayerApi.TrackingDataType.Head);
             // Fixed in the view every frame (a card that trails the head is harder to read), where the reader put it.
             Vector3 target = head.position + head.rotation * new Vector3(hudSides[sideStep], hudHeights[heightStep], hudDistances[distanceStep]) * 0.01f;
-            display.SetPositionAndRotation(target, Quaternion.LookRotation(target - head.position, head.rotation * Vector3.up));
+            Quaternion rotation = Quaternion.LookRotation(target - head.position, head.rotation * Vector3.up);
+            display.SetPositionAndRotation(target, rotation);
+            holdRing.transform.SetPositionAndRotation(target - rotation * Vector3.forward * 0.001f, rotation);
+            holdRing.transform.localScale = Vector3.one * (Pixel * Scale());
         }
 
         // =====================================================================================================
@@ -439,19 +480,35 @@ namespace Utsushi
         private void UpdateReveal(float now)
         {
             VRCPlayerApi player = Networking.LocalPlayer;
-            bool down = running && Utilities.IsValid(player) && player.IsUserInVR() && stickY < StickDown;
+            bool vr = running && hud && Utilities.IsValid(player) && player.IsUserInVR();
+            bool down = vr && stickY < StickDown;
             if (!down)
             {
                 stickDownAt = -1f;
+                if (!vr || !stickFired || now >= ringUntil) holdRing.SetActive(false);
+                if (now >= ringUntil) stickFired = false;
                 reveal = Mathf.MoveTowards(reveal, hudHidden ? 0f : 1f, Time.deltaTime * RevealSpeed);
                 return;
             }
-            if (stickDownAt < 0f) { stickDownAt = now; stickFired = false; }
-            if (stickFired) return;
+            if (stickDownAt < 0f && !stickFired) stickDownAt = now;
+            if (stickFired)
+            {
+                if (now >= ringUntil) holdRing.SetActive(false);
+                return;
+            }
+            UpdateStickHold(now);
+        }
+
+        private void UpdateStickHold(float now)
+        {
             float progress = Mathf.Clamp01((now - stickDownAt) / StickHold);
+            holdRingFill.fillAmount = progress;
+            holdRingLabel.text = hudHidden ? "表示" : "隠す";
+            if (!holdRing.activeSelf) holdRing.SetActive(true);
             reveal = hudHidden ? progress : 1f - progress;
             if (progress < 1f) return;
             stickFired = true;
+            ringUntil = now + 0.25f;
             SetHudHidden(!hudHidden);
         }
 
@@ -661,7 +718,7 @@ namespace Utsushi
 
         private void EndHold() { if (holdFill.gameObject.activeSelf) Render(); }
 
-        public override void OnPickup() { leftHanded = pickup.currentHand == VRC_Pickup.PickupHand.Left; }
+        public override void OnPickup() { remoteFollowUntil = 0f; leftHanded = pickup.currentHand == VRC_Pickup.PickupHand.Left; }
 
         // Holding the trigger: a bar fills along the footer divider; at LongPress it goes back.
         private void UpdateHold(float held)
@@ -1085,6 +1142,11 @@ namespace Utsushi
         {
             if (value == hud) return;
             hud = value;
+            remoteFollowUntil = 0f;
+            holdRing.SetActive(false);
+            stickDownAt = -1f;
+            stickFired = false;
+            ringUntil = 0f;
             hudHidden = false;
             reveal = 1f;
             Save(KeyHud, value ? 1 : 0);
@@ -1132,6 +1194,7 @@ namespace Utsushi
             Fade(Selection, alpha);
             Paint(cardBase, cardRaised, cardRule, cardPrimary, cardInk, cardMuted, cardOnPrimary);
             Fill(cardAccent, Accent);
+            holdRingTrack.color = palette[Rule];
             highlightImage.color = palette[Selection];
             Segments(spacingSegments, spacingLabels, spacingStep);
             Segments(themeSegments, themeLabels, theme);

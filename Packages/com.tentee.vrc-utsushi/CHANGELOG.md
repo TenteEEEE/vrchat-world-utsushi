@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.7.0-beta.5] - 2026-12-17
+
+### Added
+- Prompter HUD: in VR, push the right stick up to bring the remote to your right hand for pickup.
+- Prompter HUD: a ring shows right-stick hold progress when hiding or showing the card.
+
+### Fixed
+- Prompter HUD: the card now disappears completely when hidden, without leaving a thin line.
+
 ## [0.7.0-beta.4] - 2026-12-17
 
 ### Fixed

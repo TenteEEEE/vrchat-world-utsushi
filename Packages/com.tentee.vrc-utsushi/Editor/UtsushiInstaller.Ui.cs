@@ -125,6 +125,16 @@ namespace UtsushiEditor
             });
         }
 
+        private static Sprite EnsureRingSprite()
+        {
+            return GenerateSprite("Utsushi Ring.png", 128, 0f, (px, py) =>
+            {
+                float dx = px - 64f, dy = py - 64f;
+                float radius = dx * dx + dy * dy;
+                return radius >= 50f * 50f && radius <= 60f * 60f;
+            });
+        }
+
         // Writes a white shape (4x4 supersampled coverage) as a sprite asset, unless an asset with that border exists.
         private static Sprite GenerateSprite(string file, int size, float border, System.Func<float, float, bool> inside)
         {
