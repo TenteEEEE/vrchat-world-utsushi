@@ -245,13 +245,17 @@ namespace UtsushiEditor
             p.highlight = highlight.rectTransform;
             highlight.gameObject.SetActive(false);
 
+            var body = Group(t, "Body", P.FaceWidth, P.FaceHeight);
+            var mask = body.gameObject.AddComponent<RectMask2D>();
+            mask.padding = new Vector4(P.Padding, P.FaceHeight / 2f + P.BodyBottom, P.Padding, P.FaceHeight / 2f - P.BodyTop);
+
             p.lineTexts = new TMP_Text[P.LineSlots];
             p.lineRects = new RectTransform[P.LineSlots];
             p.indexTimes = new TMP_Text[P.LineSlots];
             for (int i = 0; i < P.LineSlots; i++)
             {
                 // Colours of script lines depend on the line, so they are not registered under a role.
-                var line = Text(kit, t, "Line " + i, 32, 0, 0, width, 48, TextAlignmentOptions.TopLeft, Ink.None, "", true);
+                var line = Text(kit, body, "Line " + i, 32, 0, 0, width, 48, TextAlignmentOptions.TopLeft, Ink.None, "", true);
                 line.enableWordWrapping = true;
                 p.lineTexts[i] = line;
                 p.lineRects[i] = line.rectTransform;

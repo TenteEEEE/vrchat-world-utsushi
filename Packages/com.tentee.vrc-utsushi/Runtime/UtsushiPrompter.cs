@@ -129,6 +129,7 @@ namespace Utsushi
 
         private string[] texts, kinds, scenes, memos, times;
         private int[] sceneOf, sceneFirst;
+        private float[] heights;
         private int count, sceneCount;
         private string bookName = "";
         private int revision;
@@ -140,6 +141,7 @@ namespace Utsushi
         private int cursor, indexSel, selected;
         private string error = "";
         private string notice = "";
+        private string staleWarning = "";
         private bool noticeWarning;
         private float noticeUntil, pollAt, nextPress;
         private float useDownAt = -1f;
@@ -179,7 +181,7 @@ namespace Utsushi
             if (PlayerData.TryGetInt(player, KeyHudDistance, out value)) distanceStep = Nearest(hudDistances, value);
             if (PlayerData.TryGetString(player, KeyScript, out name)) savedScript = name;
             restored = true;
-            SettingsChanged();
+            SettingsChanged(true);
             Poll();
         }
 
@@ -218,7 +220,7 @@ namespace Utsushi
 
             VRCPlayerApi player = Networking.LocalPlayer;
             bool hasPlayer = Utilities.IsValid(player);
-            if (source.nearRadius > 0 && hasPlayer && Vector3.Distance(transform.position, player.GetPosition()) <= source.nearRadius)
+            if (source.nearRadius > 0 && hasPlayer && Vector3.Distance(running ? transform.position : startButton.transform.position, player.GetPosition()) <= source.nearRadius)
                 source._ReportNear(0.5f);
 
             if (running)
@@ -278,6 +280,9 @@ namespace Utsushi
             else
             {
                 selected = Mathf.Clamp(selected, 0, n - 1);
+                if (running)
+                    for (int i = 0; i < n; i++)
+                        if (candidates[i].String == bookName) { selected = i; break; }
                 selectionLabel.text = candidates[selected].String;
             }
             countLabel.text = choosable ? (selected + 1) + " / " + n : "";
@@ -297,8 +302,9 @@ namespace Utsushi
         {
             DataList list = Candidates();
             if (list.Count == 0) return;
-            selected = (selected + step + list.Count) % list.Count;
-            if (running) Open(list[selected].String);
+            int proposed = (selected + step + list.Count) % list.Count;
+            if (!running || Open(list[proposed].String, true)) selected = proposed;
+            else { ShowNotice(error, true); error = ""; }
             Poll();
         }
 
@@ -311,10 +317,8 @@ namespace Utsushi
             DataList list = Candidates();
             if (list.Count == 0) { error = "台本がありません。データ元と範囲名を確認してください"; Poll(); return; }
             selected = Mathf.Clamp(selected, 0, list.Count - 1);
-            if (!Open(list[selected].String)) { Poll(); return; }
+            if (!Open(list[selected].String, true)) { Poll(); return; }
             running = true;
-            hudHidden = false;
-            reveal = 1f;
             SetVisible(true);
             Summon();
             Poll();
@@ -325,6 +329,9 @@ namespace Utsushi
             if (running && bookName != "") positions.SetValue(bookName, cursor);
             running = false;
             indexMode = false;
+            hudHidden = false;
+            reveal = 1f;
+            staleWarning = "";
             SetSettingsMode(false);
             noticeUntil = 0f;
             useDownAt = -1f;
@@ -343,6 +350,7 @@ namespace Utsushi
         private void SetVisible(bool visible)
         {
             if (!visible && pickup.IsHeld) pickup.Drop();
+            grab.enabled = visible;
             pickup.pickupable = visible;
             gripFace.gameObject.SetActive(visible);
             display.gameObject.SetActive(visible);
@@ -394,10 +402,10 @@ namespace Utsushi
             if (!running || pickup.IsHeld) return;
             VRCPlayerApi player = Networking.LocalPlayer;
             if (!Utilities.IsValid(player)) return;
-            Vector3 offset = transform.position - player.GetPosition();
+            Vector3 offset = transform.position - player.GetTrackingData(VRCPlayerApi.TrackingDataType.Head).position;
             float height = offset.y;
             offset.y = 0f;
-            if (offset.magnitude > RemoteReturn || height < -0.5f || height > 2.5f) Summon();
+            if (offset.magnitude > RemoteReturn || height < -1.5f || height > 0.8f) Summon();
         }
 
         public override void PostLateUpdate()
@@ -451,7 +459,11 @@ namespace Utsushi
         {
             hudHidden = hidden;
             reveal = hidden ? 0f : 1f;
-            if (hidden && settingsMode) SetSettingsMode(false);
+            if (hidden)
+            {
+                indexMode = false;
+                if (settingsMode) SetSettingsMode(false);
+            }
             Render();
         }
 
@@ -485,7 +497,7 @@ namespace Utsushi
 
         // Columns by header (場面/種別/本文/時刻/メモ, Scene/Type/Text/Time/Memo/Note) or by position:
         // 1 column = text, 2 = scene + text, 3 or more = scene + type + text. Time and memo need a header.
-        private bool Open(string name)
+        private bool Open(string name, bool render)
         {
             DataDictionary range = source.GetRange(name);
             DataToken token;
@@ -501,6 +513,7 @@ namespace Utsushi
             for (int i = 0; i < rows.Count; i++)
                 if (rows[i].TokenType == TokenType.DataList) width = Mathf.Max(width, rows[i].DataList.Count);
             int sceneColumn = -1, kindColumn = -1, textColumn = -1, timeColumn = -1, memoColumn = -1;
+            bool recognizedHeader = false;
             // A first row naming the text column (or two known columns) is a header even when the range's header box
             // is not ticked; otherwise it would be read as the first line of the script.
             if (rows.Count > 0 && rows[0].TokenType == TokenType.DataList)
@@ -516,10 +529,15 @@ namespace Utsushi
                     else if (label == "時刻" || label == "time") { timeColumn = i; known++; }
                     else if (label == "メモ" || label == "memo" || label == "note") { memoColumn = i; known++; }
                 }
-                if (textColumn >= 0 || known >= 2) header = true;
+                if (textColumn >= 0 || known >= 2) { header = true; recognizedHeader = true; }
                 else if (!header) { sceneColumn = -1; kindColumn = -1; timeColumn = -1; memoColumn = -1; }
             }
-            if (textColumn < 0)
+            if (textColumn < 0 && recognizedHeader)
+            {
+                for (int i = 0; i < width; i++)
+                    if (i != sceneColumn && i != kindColumn && i != timeColumn && i != memoColumn) { textColumn = i; break; }
+            }
+            else if (textColumn < 0)
             {
                 sceneColumn = width >= 2 ? 0 : -1;
                 kindColumn = width >= 3 ? 1 : -1;
@@ -555,7 +573,12 @@ namespace Utsushi
             }
 
             if (running && bookName != "") positions.SetValue(bookName, cursor);
-            if (name != bookName) indexMode = false;
+            if (name != bookName)
+            {
+                indexMode = false;
+                if (restored) PlayerData.SetString(KeyScript, name);
+            }
+            staleWarning = "";
             texts = newTexts; kinds = newKinds; scenes = newScenes; memos = newMemos; times = newTimes; count = n;
             sceneOf = new int[n];
             sceneFirst = new int[n];
@@ -574,26 +597,45 @@ namespace Utsushi
             }
             indexSel = Mathf.Clamp(indexSel, 0, sceneCount - 1);
             bookName = name;
-            if (restored) PlayerData.SetString(KeyScript, name);
             revision = source.GetRevision();
             int saved = positions.TryGetValue(name, out token) && token.TokenType == TokenType.Int ? token.Int : 0;
+            Measure();
             cursor = PageOf(Mathf.Clamp(saved, 0, n - 1));
             error = "";
-            Render();
+            if (render) Render();
             return true;
         }
 
         // The sheet changed while reading: stay on the page holding the same first line (nearest identical text).
         private void Reload()
         {
-            string keep = texts[cursor];
+            string keep = texts[cursor], keepScene = scenes[cursor];
+            string keepIndexScene = indexMode ? SceneLabel(indexSel) : "";
             int old = cursor;
             positions.SetValue(bookName, cursor);
-            if (!Open(bookName)) { revision = source.GetRevision(); return; }
-            int best = -1;
+            if (!Open(bookName, false))
+            {
+                revision = source.GetRevision();
+                staleWarning = "台本を更新できませんでした（前の内容のまま）";
+                error = "";
+                Render();
+                return;
+            }
+            int best = -1, sameScene = -1;
             for (int i = 0; i < count; i++)
-                if (texts[i] == keep && (best < 0 || Mathf.Abs(i - old) < Mathf.Abs(best - old))) best = i;
+            {
+                if (texts[i] != keep) continue;
+                if (best < 0 || Mathf.Abs(i - old) < Mathf.Abs(best - old)) best = i;
+                if (scenes[i] == keepScene && (sameScene < 0 || Mathf.Abs(i - old) < Mathf.Abs(sameScene - old))) sameScene = i;
+            }
+            if (sameScene >= 0) best = sameScene;
             cursor = PageOf(best >= 0 ? best : Mathf.Clamp(old, 0, count - 1));
+            if (indexMode)
+            {
+                indexSel = sceneOf[cursor];
+                for (int i = 0; i < sceneCount; i++)
+                    if (SceneLabel(i) == keepIndexScene) { indexSel = i; break; }
+            }
             ShowNotice(best >= 0 ? "台本を更新しました" : "読んでいた行が変更されました", best < 0);
         }
 
@@ -612,10 +654,12 @@ namespace Utsushi
             bool tap = useDownAt >= 0f && !longFired;
             useDownAt = -1f;
             if (tap) Next();
-            else Render();
+            EndHold();
         }
 
-        public override void OnDrop() { useDownAt = -1f; Render(); }
+        public override void OnDrop() { useDownAt = -1f; EndHold(); }
+
+        private void EndHold() { if (holdFill.gameObject.activeSelf) Render(); }
 
         public override void OnPickup() { leftHanded = pickup.currentHand == VRC_Pickup.PickupHand.Left; }
 
@@ -626,7 +670,7 @@ namespace Utsushi
             {
                 longFired = true;
                 Previous();
-                Render();
+                EndHold();
                 return;
             }
             if (held < HoldFeedback) return;
@@ -698,6 +742,12 @@ namespace Utsushi
 
         private int SceneEnd(int s) { return s + 1 < sceneCount ? sceneFirst[s + 1] : count; }
 
+        private void Measure()
+        {
+            heights = new float[count];
+            for (int i = 0; i < count; i++) heights[i] = ItemHeight(i, SizeOf(i));
+        }
+
         // First line after the page that starts at `start`. Pages never cross a scene.
         private int PageEnd(int start)
         {
@@ -706,7 +756,7 @@ namespace Utsushi
             int i = start;
             while (i < end && i - start < LineSlots)
             {
-                float height = ItemHeight(i, SizeOf(i));
+                float height = heights[i];
                 if (i > start && used + height > BodyHeight) break;
                 used += height + ItemGap();
                 i++;
@@ -766,16 +816,7 @@ namespace Utsushi
         }
 
         // Sheet text is never parsed as rich text.
-        private string Plain(string value)
-        {
-            int at = value.ToLower().IndexOf("</noparse>");
-            while (at >= 0)
-            {
-                value = value.Substring(0, at) + "＜/noparse>" + value.Substring(at + 10);
-                at = value.ToLower().IndexOf("</noparse>");
-            }
-            return "<noparse>" + value + "</noparse>";
-        }
+        private string Plain(string value) { return value.Replace("<", "<noparse><</noparse>"); }
 
         private string Colored(string text, int role) { return "<color=" + Hex(palette[role]) + ">" + text + "</color>"; }
 
@@ -786,6 +827,7 @@ namespace Utsushi
             UpdateClock();
             holdFill.gameObject.SetActive(false);
             int s = sceneOf[cursor];
+            remotePosition.text = hudHidden ? "非表示中" : (s + 1) + " / " + sceneCount;
             progressFill.sizeDelta = new Vector2(Mathf.Max(8f, TextWidth * (s + 1) / sceneCount), progressFill.sizeDelta.y);
             highlight.gameObject.SetActive(indexMode);
             if (indexMode) RenderIndex(s);
@@ -801,10 +843,13 @@ namespace Utsushi
         {
             int first = sceneFirst[s], sceneEnd = SceneEnd(s), end = PageEnd(cursor);
             int page = 1, pages = 1;
-            for (int p = first; PageEnd(p) < sceneEnd; p = PageEnd(p))
+            for (int p = first; p < sceneEnd; )
             {
+                int next = PageEnd(p);
+                if (next >= sceneEnd) break;
                 pages++;
-                if (PageEnd(p) <= cursor) page++;
+                if (next <= cursor) page++;
+                p = next;
             }
 
             string planned = times[first];
@@ -812,12 +857,12 @@ namespace Utsushi
             string dots = "";
             if (pages > 1)
             {
-                for (int p = 1; p <= pages; p++) dots += Colored("●", p == page ? Accent : Rule);
+                if (pages > 8) dots = Colored(page + "/" + pages, Accent);
+                else for (int p = 1; p <= pages; p++) dots += Colored("●", p == page ? Accent : Rule);
                 dots = "<size=60%>" + dots + "</size>　 ";
             }
             position.text = dots + (s + 1) + " / " + sceneCount;
-            remotePosition.text = hudHidden ? "非表示中" : (s + 1) + " / " + sceneCount;
-
+            bool tooLong = false;
             float y = BodyTop;
             for (int k = 0; k < LineSlots; k++)
             {
@@ -825,13 +870,14 @@ namespace Utsushi
                 indexTimes[k].gameObject.SetActive(false);
                 if (i >= end) { lineRects[k].gameObject.SetActive(false); continue; }
                 float size = SizeOf(i);
-                float height = ItemHeight(i, size);
+                float height = heights[i];
                 // A single item taller than the body shrinks until it fits.
                 while (height > BodyHeight && size > 18f)
                 {
                     size = Mathf.Max(18f, size - 2f);
                     height = ItemHeight(i, size);
                 }
+                if (height > BodyHeight) tooLong = true;
                 TMP_Text label = lineTexts[k];
                 label.fontSize = size;
                 label.lineSpacing = lineSpacings[spacingStep];
@@ -847,7 +893,9 @@ namespace Utsushi
             }
 
             footer.color = palette[InkSoft];
-            if (end < sceneEnd) footer.text = Colored("▼", Accent) + "　続きがあります";
+            if (staleWarning != "") { footer.text = staleWarning; footer.color = palette[Caution]; }
+            else if (tooLong) { footer.text = "この行は長すぎるため一部だけ表示しています"; footer.color = palette[Caution]; }
+            else if (end < sceneEnd) footer.text = Colored("▼", Accent) + "　続きがあります";
             else if (s + 1 < sceneCount) footer.text = Colored("次", Muted) + "　" + Plain(SceneLabel(s + 1));
             else footer.text = Colored("台本の終わり", Muted);
         }
@@ -967,7 +1015,7 @@ namespace Utsushi
             if (next == transparencyStep) return;
             transparencyStep = next;
             Save(KeyTransparency, transparencies[next]);
-            SettingsChanged();
+            SettingsChanged(false);
         }
 
         // 0 = height, 1 = side, 2 = distance. Only meaningful in HUD mode; the rows are dimmed otherwise.
@@ -1004,7 +1052,7 @@ namespace Utsushi
             if (next == textStep) return;
             textStep = next;
             Save(KeyTextSize, textSizes[textStep]);
-            SettingsChanged();
+            SettingsChanged(true);
         }
 
         private void StepCard(int step)
@@ -1013,7 +1061,7 @@ namespace Utsushi
             if (next == cardStep) return;
             cardStep = next;
             Save(KeyCardScale, cardScales[cardStep]);
-            SettingsChanged();
+            SettingsChanged(false);
             if (running && !hud && !pickup.IsHeld) Summon();
         }
 
@@ -1022,7 +1070,7 @@ namespace Utsushi
             if (step == spacingStep) return;
             spacingStep = step;
             Save(KeyLineSpacing, step);
-            SettingsChanged();
+            SettingsChanged(true);
         }
 
         private void SetTheme(int value)
@@ -1030,7 +1078,7 @@ namespace Utsushi
             if (value == theme) return;
             theme = value;
             Save(KeyTheme, value);
-            SettingsChanged();
+            SettingsChanged(false);
         }
 
         private void ApplyHud(bool value)
@@ -1040,7 +1088,7 @@ namespace Utsushi
             hudHidden = false;
             reveal = 1f;
             Save(KeyHud, value ? 1 : 0);
-            SettingsChanged();
+            SettingsChanged(false);
             if (running) Summon();
         }
 
@@ -1054,13 +1102,16 @@ namespace Utsushi
             return best;
         }
 
-        // Re-colour and re-page after any setting changed. The page keeps its first line.
-        private void SettingsChanged()
+        // Re-page only when text measurements change. The page keeps its first line.
+        private void SettingsChanged(bool measure)
         {
+            if (texts != null && measure)
+            {
+                Measure();
+                cursor = PageOf(cursor);
+            }
             RefreshAppearance();
-            if (texts == null) return;
-            cursor = PageOf(cursor);
-            Render();
+            if (texts != null) Render();
         }
 
         // =====================================================================================================

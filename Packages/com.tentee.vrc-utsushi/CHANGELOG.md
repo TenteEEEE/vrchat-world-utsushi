@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.7.0-beta.4] - 2026-12-17
+
+### Fixed
+
+- Prompter: failed reloads keep the previous script and show a warning; failed selections keep the current script. Reloads preserve the current scene and index selection where possible.
+- Prompter: long lines are clipped to the body with a warning; sheet text displays literal markup. Correct header fallback, hidden HUD state, remote return, pickup visibility and station selection.
+- Prompter: the hold indicator clears on release or drop; reloads avoid duplicate renders and repeated script preference writes.
+
+### Changed
+
+- Prompter: cache line measurements for paging, and show a page counter instead of dots beyond eight pages. Proximity reporting uses the station while idle.
+
 ## [0.7.0-beta.3] - 2026-12-17
 
 ### Added
