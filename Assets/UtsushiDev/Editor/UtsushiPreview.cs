@@ -531,21 +531,21 @@ namespace UtsushiDev
             display.sourceMissingText = "Custom";
             PrivateInvoke(display, "RefreshIndicators", 2, false);
             if (display.statusText == null || display.statusText.text != "Custom") { Debug.LogError("[Utsushi] language violation: custom Display override"); failed = true; }
-            PrivateInvoke(display, "UpdateRefreshButton", 2, false);
+            PrivateInvoke(display, "UpdateRefreshButton", 2);
             if (display.refreshLabel == null || display.refreshLabel.text != "Refresh") { Debug.LogError("[Utsushi] language violation: English refresh button"); failed = true; }
             // Auto on both sides needs VRCPlayerApi.GetCurrentLanguage, which throws in batchmode, so only the follow-the-Source paths are checked.
             display.source = source;
             display.refreshIdleText = "";
             source.language = UtsushiLanguage.Japanese;
             PrivateInvoke(display, "ResolveLanguage");
-            PrivateInvoke(display, "UpdateRefreshButton", 2, false);
+            PrivateInvoke(display, "UpdateRefreshButton", 2);
             if (display.refreshLabel == null || display.refreshLabel.text != "更新") { Debug.LogError("[Utsushi] language violation: Auto Display did not follow Japanese Source"); failed = true; }
             source.language = UtsushiLanguage.English;
             PrivateInvoke(display, "ResolveLanguage");
-            PrivateInvoke(display, "UpdateRefreshButton", 2, false);
+            PrivateInvoke(display, "UpdateRefreshButton", 2);
             if (display.refreshLabel == null || display.refreshLabel.text != "Refresh") { Debug.LogError("[Utsushi] language violation: Auto Display did not follow English Source"); failed = true; }
             PrivateInvoke(display, "ResolveLanguage");
-            PrivateInvoke(display, "UpdateRefreshButton", 2, false);
+            PrivateInvoke(display, "UpdateRefreshButton", 2);
             display.refreshIdleText = "更新";
             PrivateInvoke(display, "ResolveLanguage");
             display.source = source;

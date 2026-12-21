@@ -663,13 +663,12 @@ namespace Utsushi
             return true;
         }
 
-        // The sheet changed while reading: stay on the page holding the same first line (nearest identical text).
+        // The sheet changed while reading: keep the same first line, preferring the nearest identical text in the same scene.
         private void Reload()
         {
             string keep = texts[cursor], keepScene = scenes[cursor];
             string keepIndexScene = indexMode ? SceneLabel(indexSel) : "";
             int old = cursor;
-            positions.SetValue(bookName, cursor);
             if (!Open(bookName, false))
             {
                 revision = source.GetRevision();
@@ -928,7 +927,7 @@ namespace Utsushi
                 if (i >= end) { lineRects[k].gameObject.SetActive(false); continue; }
                 float size = SizeOf(i);
                 float height = heights[i];
-                // A single item taller than the body shrinks until it fits.
+                // A single item taller than the body shrinks down to 18 px; anything still too tall is clipped with a warning.
                 while (height > BodyHeight && size > 18f)
                 {
                     size = Mathf.Max(18f, size - 2f);
@@ -1164,7 +1163,7 @@ namespace Utsushi
             return best;
         }
 
-        // Re-page only when text measurements change. The page keeps its first line.
+        // Re-page only when text measurements change, on the page that holds the previous first line.
         private void SettingsChanged(bool measure)
         {
             if (texts != null && measure)

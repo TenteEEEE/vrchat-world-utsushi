@@ -18,7 +18,7 @@ namespace UtsushiEditor
 {
     // Builds the prompter hierarchy. Layout numbers are canvas pixels (UtsushiPrompter.Pixel metres each) with the
     // origin at the canvas centre; the shared ones live on UtsushiPrompter so runtime and installer cannot drift.
-    // Colours are not decided here: every graphic is registered under a palette role and UtsushiPrompter paints it.
+    // Colours are not decided here: graphics are registered under palette roles, and UtsushiPrompter paints those and the state-dependent ones (Fill.None / Ink.None).
     public static partial class UtsushiInstaller
     {
         private enum Fill { None, Base, Raised, Rule, Accent, Primary }
@@ -81,7 +81,7 @@ namespace UtsushiEditor
             foreach (var old in Object.FindObjectsByType<UtsushiPrompter>(FindObjectsInactive.Include, FindObjectsSortMode.InstanceID))
             {
                 if (old.gameObject.scene != scene) continue;
-                // Older versions kept the behaviour on the root; now the root is a plain holder.
+                // The behaviour sits on Handle under a plain root (on Card or the root itself in earlier layouts).
                 Transform root = old.transform.parent != null && (old.transform.name == "Card" || old.transform.name == "Handle")
                     ? old.transform.parent : old.transform;
                 bool startInHud = old.startInHud;
@@ -179,10 +179,9 @@ namespace UtsushiEditor
             pickup.allowManipulationWhenEquipped = true;
             p.pickup = pickup;
 
-            // VRChat outlines a pickup's renderers when a hand comes near; a pickup without one gets a grey box drawn
-            // over its collider, which covered the grip. A thin box (Unity's cube, sized to the grip at runtime) with a
-            // material that draws nothing gives the highlight a solid shape to trace, whatever the theme or transparency.
-            // A flat mesh is not enough: VRChat's highlight broke it into streaks.
+            // VRChat outlines a pickup's renderers when a hand comes near; without one it draws a grey box over the collider
+            // that hides the grip. A thin box (Unity's cube, sized to the grip at runtime) with a material that draws nothing
+            // gives the highlight a solid shape to trace, whatever the theme or transparency. A flat mesh breaks into streaks.
             var outline = new GameObject("Outline");
             outline.transform.SetParent(handle.transform, false);
             outline.transform.localScale = new Vector3(grab.size.x, grab.size.y, P.OutlineDepth);
@@ -296,14 +295,14 @@ namespace UtsushiEditor
             p.clock = Text(kit, t, "Clock", 24, -left - 140, P.FooterY, 280, 48, TextAlignmentOptions.MidlineRight, Ink.Muted, "", true);
         }
 
-        // Pointer buttons under the face. Settings is used rarely, so it is a small "more" button at the end.
+        // Pointer buttons under the face, with a small gear button for settings at the end.
         private static void BuildControls(Kit kit, Transform display)
         {
             var p = kit.Prompter;
             var t = InteractiveCanvas(display, "Controls", new Vector2(P.FaceWidth, P.ButtonHeight));
             t.localPosition = new Vector3(0, -(P.FaceHeight / 2f + P.Gap + P.ButtonHeight / 2f) * P.Pixel, 0);
-            const float back = 220f, index = 170f, more = P.ButtonHeight;
-            const float next = P.FaceWidth - back - index - more - P.Gap * 3f;
+            const float back = 220f, index = 170f, gear = P.ButtonHeight;
+            const float next = P.FaceWidth - back - index - gear - P.Gap * 3f;
             float x = -P.FaceWidth / 2f;
             p.backLabel = Button(kit, t, nameof(P.Previous), "戻る", x + back / 2f, 0, back, P.ButtonHeight, 20, Fill.Raised).label;
             x += back + P.Gap;
@@ -314,7 +313,7 @@ namespace UtsushiEditor
             p.nextLabel = nextButton.label;
             p.nextLabel.fontSize = 30;
             x += next + P.Gap;
-            var settings = Button(kit, t, nameof(P.ToggleSettings), "", x + more / 2f, 0, more, P.ButtonHeight, 20, Fill.None, Ink.None);
+            var settings = Button(kit, t, nameof(P.ToggleSettings), "", x + gear / 2f, 0, gear, P.ButtonHeight, 20, Fill.None, Ink.None);
             p.settingsImage = settings.image;
             Object.DestroyImmediate(settings.label.gameObject);
             // A gear, the sign readers already know for settings; the font has no glyph for it.

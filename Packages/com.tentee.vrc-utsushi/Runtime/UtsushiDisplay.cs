@@ -183,8 +183,7 @@ namespace Utsushi
             if (refreshButton != null) refreshButtonImage = refreshButton.GetComponent<Image>();
             if (refreshLabel == null && refreshButton != null) refreshLabel = refreshButton.GetComponentInChildren<TMP_Text>();
             int access = source == null ? 2 : source.GetAccessStatus();
-            bool busy = source != null && access == 0 && source.IsBusy();
-            UpdateRefreshButton(access, busy);
+            UpdateRefreshButton(access);
             if (source != null && access != 0) RenderNow();
             float interval = Mathf.Clamp(nearCheckInterval, MinInterval, MaxInterval);
             float now = Time.realtimeSinceStartup;
@@ -260,10 +259,10 @@ namespace Utsushi
                 if (statusDot != null) statusDot.color = color;
             }
             else busyLampOn = false;
-            UpdateRefreshButton(access, busy);
+            UpdateRefreshButton(access);
         }
 
-        private void UpdateRefreshButton(int access, bool busy)
+        private void UpdateRefreshButton(int access)
         {
             InitColors();
             if (refreshButtonImage == null && refreshButton != null) refreshButtonImage = refreshButton.GetComponent<Image>();

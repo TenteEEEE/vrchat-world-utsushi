@@ -1,66 +1,23 @@
 # Changelog
 
-## [0.7.0-beta.5] - 2026-12-17
-
-### Added
-- Prompter HUD: in VR, push the right stick up to bring the remote to your right hand for pickup.
-- Prompter HUD: a ring shows right-stick hold progress when hiding or showing the card.
-
-### Fixed
-- Prompter HUD: the card now disappears completely when hidden, without leaving a thin line.
-
-## [0.7.0-beta.4] - 2026-12-17
-
-### Fixed
-
-- Prompter: failed reloads keep the previous script and show a warning; failed selections keep the current script. Reloads preserve the current scene and index selection where possible.
-- Prompter: long lines are clipped to the body with a warning; sheet text displays literal markup. Correct header fallback, hidden HUD state, remote return, pickup visibility and station selection.
-- Prompter: the hold indicator clears on release or drop; reloads avoid duplicate renders and repeated script preference writes.
-
-### Changed
-
-- Prompter: cache line measurements for paging, and show a page counter instead of dots beyond eight pages. Proximity reporting uses the station while idle.
-
-## [0.7.0-beta.3] - 2026-12-17
+## [0.7.0] - 2026-12-22
 
 ### Added
 
-- Prompter HUD: a remote left behind (teleport, respawn, walking off more than 1.2 m) comes straight back in front of the reader, on the side of the hand that last held it.
-- Prompter HUD: in VR, holding the right stick down for 0.5 s hides the card, and again shows it. The card folds shut (or open) while the stick is held and springs back if it is let go early; the remote shows 非表示中 while the card is hidden.
-
-## [0.7.0-beta.2] - 2026-12-16
-
-### Fixed
-
-- Prompter: the hover highlight on the grip no longer breaks into blue streaks. The grip's invisible outline is now a thin box of the grip's size instead of a flat plate.
-
-## [0.7.0-beta.1] - 2026-12-16
-
-### Changed
-
-- Prompter rebuilt as a hand-held script card: hold it by the grip (VRCPickup), trigger for next, hold 0.5 s to go back, and it floats where you let go. 戻る / 次へ buttons under the card. The display and the grip label are separate objects that follow the grip, so hovering no longer hides any text; the grip carries an invisible thin box of its size so the hover outline traces the grip (or remote) instead of a grey box covering it.
-- The card shows a whole scene at once and splits it into pages only when it does not fit; next moves to the next page, then the next scene. Smaller text.
-- Scripts use Scene / Type / Text columns (by header name, or by position). A first row naming the Text column is a header even when the range's header box is not ticked. Blank scenes inherit the previous one; non-line types are tagged and coloured.
-- Sheet edits apply while reading and keep the current line.
-- An empty range list offers every published range; the start panel picks the script, the Inspector picks range names from the published list.
-
-### Added
-
-- Scene index (目次) on the card: trigger or ▲ ▼ to pick, 開く to jump (閉じる on the current scene keeps the page); Home on desktop.
-- Hold-to-go-back progress in the footer while the trigger is held.
-- Clock, script progress line, notices for live reloads and the end of the script; the card returns to you when left more than 4 m behind.
-- HUD mode: the same display is fixed in the view (no trailing) and the grip becomes a presenter-style remote; pick 手持ち / HUD on the start panel, or start in it with `startInHud`.
-- Start panel: 閉じる appears only while a script is open; the status line shows the current scene. Notices are coloured, and pressing past the first or last page says so.
-- Reader settings in a panel beside the card (設定), so the text stays visible while it is adjusted, in three tabs: 文字 (text size with a step scale, line spacing), カード (card size, transparency of the surfaces, theme ダーク / ライト as on boards) and 表示 (hand-held or HUD, and the HUD's height, side and distance). Saved per player with PlayerData along with the last opened script. Paging works with the panel open; 台本を閉じる closes the script from the card.
-- New visual design: rounded card, buttons and handle; page dots; footer divider that fills while the trigger is held; rounded selection in the index; a start panel without the product name. The card is depth-tested like boards, so it no longer shows through walls. The handle scales with the card. Settings moved to a small gear button at the end of the button row. Boards share the rounded shape: the 更新 button is rounded and the status dot is a circle. The prompter uses the boards' font and materials, so it adds no font data.
-- Optional 時刻 / メモ columns: planned time per scene, lateness against the next scene in the footer, memos under lines.
-- A single range locks the prompter to that script (no selector); the inspector can add ranges from boards in the scene.
-- Menu "プロンプターを作り直す" rebuilds prompters in the scene, keeping Source and ranges.
+- Personal prompter (menu "プロンプターをシーンに置く"): a script card only its reader sees, read from a published range. Hold it by the grip (VRCPickup); trigger for next, hold 0.5 s to go back (a bar fills along the footer while held), and it floats where you let go. 戻る / 目次 / 次へ buttons and a gear for settings sit under the card. It returns to you when left more than 4 m behind.
+- Scripts use Scene / Type / Text columns (by header name, or by position), with optional 時刻 / メモ columns for planned times (lateness shown in the footer) and memos under lines. A first row naming the Text column is a header even when the range's header box is not ticked. Blank scenes inherit the previous one; non-line types are tagged and coloured. Sheet text is shown literally, never as rich text.
+- The card shows a whole scene at once and splits it into pages only when it does not fit; next moves to the next page, then the next scene. Page dots, or a page counter beyond eight pages. A line too long for the card is shrunk, then clipped with a warning.
+- Scene index (目次): trigger or ▲ ▼ to pick, 開く to jump; Home on desktop.
+- Sheet edits apply while reading and keep the current line. If a reload fails, the previous script stays with a warning.
+- HUD mode: the card is fixed in the view and the grip becomes a presenter-style remote; pick 手持ち / HUD on the start panel, or start in it with `startInHud`. A remote left behind (teleport, respawn, walking off more than 1.2 m) comes back beside the reader. In VR, holding the right stick down for 0.5 s hides or shows the card, with a ring showing the hold; pushing the right stick up brings the remote to the right hand for pickup.
+- Reader settings in a panel beside the card, in three tabs: 文字 (text size, line spacing), カード (card size, transparency, theme ダーク / ライト) and 表示 (hand-held or HUD, and the HUD's height, side and distance). Saved per player with PlayerData along with the last opened script.
+- Start panel: pick the script (an empty range list offers every published range; a single range locks the prompter to it), clock and current scene; 閉じる while a script is open.
+- Menu "プロンプターを作り直す" rebuilds prompters in the scene, keeping Source, ranges and `startInHud`.
 - `UtsushiSource.GetRangeNames()` returns the published range names in sheet order.
 
-### Removed
+### Changed
 
-- Old head-locked reader, single-line paging mode, per-line cursor and scene-jump buttons, floating control panel, grip shortcuts, Home / End and F7–F9 keys.
+- Boards: the 更新 button is rounded and the status dot is a circle. The prompter shares the boards' font and materials, so it adds no font data.
 
 ## [0.6.2] - 2026-11-12
 
